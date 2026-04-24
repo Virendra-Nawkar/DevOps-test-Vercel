@@ -18,22 +18,30 @@ const PORT = parseInt(process.env.PORT) || 8081
 const HOST = process.env.HOST || '0.0.0.0'
 
 // ── CORS configuration ────────────────────────────────────────────────────────
-// Allows the React frontend (running on port 80 of the VM) to call this API.
-// You can add more origins to the array below (e.g. your home IP).
+// Allows the React frontend to call this API.
+// Supports: local dev, VM direct access, and Vercel production domain.
 const allowedOrigins = [
-  process.env.CORS_ORIGIN,         // http://20.12.224.28 (from .env)
-  'http://localhost:80',           // local dev (frontend port)
+  process.env.CORS_ORIGIN,              // from .env  e.g. http://20.12.224.28
+  'https://devopstest.virpages.com',    // ✅ NEW — Vercel production domain
+  'http://localhost:80',                // local dev (frontend port)
+  'http://localhost:5173',              // ✅ NEW — Vite default dev server port
   'http://127.0.0.1:80',
-].filter(Boolean)  // remove undefined/empty entries
+].filter(Boolean)  // remove undefined/empty entries if .env value is missing
 
 app.use(cors({
   origin: function (origin, callback) {
-    // Allow requests with no origin (e.g. curl, Postman)
+    // Allow requests with no origin (e.g. curl, Postman, server-to-server)
     if (!origin) return callback(null, true)
+
+    // Allow if origin is in our explicit list
     if (allowedOrigins.includes(origin)) return callback(null, true)
-    // Also allow any request from the VM IP regardless of port
-    const vmIp = process.env.VM_IP || '20.12.224.28'
-    if (origin.includes(vmIp)) return callback(null, true)
+
+    // Also allow any request coming from the VM IP (any port)
+    // Useful during development when you access via :80, :5173, etc.
+    const vmIp = process.env.VM_IP || ''
+    if (vmIp && origin.includes(vmIp)) return callback(null, true)
+
+    // Block everything else
     callback(new Error(`CORS: origin ${origin} not allowed`))
   },
   credentials: true,
@@ -82,7 +90,7 @@ app.listen(PORT, HOST, () => {
   console.log('║      DevOps Test Suite — Backend API           ║')
   console.log('╠════════════════════════════════════════════════╣')
   console.log(`║  Listening on  http://${HOST}:${PORT}          `)
-  console.log(`║  VM access at  http://${process.env.VM_IP || '20.12.224.28'}:${PORT}`)
+  console.log(`║  VM access at  http://${process.env.VM_IP || '0.0.0.0'}:${PORT}`)
   console.log('║                                                 ║')
   console.log('║  Endpoints:                                     ║')
   console.log('║   GET  /api/ping                                ║')
